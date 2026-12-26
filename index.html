@@ -49,6 +49,7 @@
     .tab-btn {
       flex: 1; padding: 12px; border: none; border-radius: 10px;
       background: #e5e7eb; color: #374151; font-weight: 600; font-size: 0.95rem;
+      cursor: pointer;
     }
     .tab-btn.active { background: #2563eb; color: #fff; }
 
@@ -80,7 +81,17 @@
     .btn-salvar {
       width: 100%; padding: 12px; background: #10b981; color: #fff;
       border: none; border-radius: 8px; font-size: 1rem; font-weight: bold;
+      cursor: pointer;
     }
+    .aviso {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: none;
+    }
+    .aviso.erro { display: block; background: #fee2e2; color: #991b1b; }
+    .aviso.ok { display: block; background: #d1fae5; color: #065f46; }
 
     .item {
       background: #fff; padding: 12px; border-radius: 10px;
@@ -93,6 +104,7 @@
     .btn-del {
       background: #fee2e2; color: #dc2626; border: none;
       border-radius: 6px; padding: 6px 10px; font-weight: bold; font-size: 0.8rem;
+      cursor: pointer;
     }
     .vazio { text-align: center; color: #9ca3af; font-size: 0.9rem; padding: 16px 0; }
 
@@ -100,6 +112,7 @@
     .btn-sec {
       flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db;
       background: #fff; color: #374151; font-weight: 600; font-size: 0.85rem; text-align: center;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -119,7 +132,7 @@
   <div class="filtro-mes">
     <div class="filtro-topo">
       <label for="mes-ref">Faturamento do mês:</label>
-      <input type="month" id="mes-ref" onchange="render()">
+      <input type="month" id="mes-ref">
     </div>
     <div class="grid-mes">
       <div class="box-mes">
@@ -141,8 +154,8 @@
   </div>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="showSection('assistencia', this)">Assistência</button>
-    <button class="tab-btn" onclick="showSection('fretes', this)">Fretes</button>
+    <button type="button" class="tab-btn active" data-tab="assistencia">Assistência</button>
+    <button type="button" class="tab-btn" data-tab="fretes">Fretes</button>
   </div>
 
   <!-- ABA ASSISTÊNCIA -->
@@ -152,17 +165,18 @@
       <strong id="aba-fat-ass">R$ 0,00</strong>
     </div>
     <div class="card">
-      <label>Aparelho / Modelo</label>
+      <label for="ass-aparelho">Aparelho / Modelo</label>
       <input type="text" id="ass-aparelho" placeholder="Ex: iPhone 11">
-      <label>Custo de Compra (R$)</label>
+      <label for="ass-compra">Custo de Compra (R$)</label>
       <input type="number" id="ass-compra" step="0.01" inputmode="decimal" placeholder="0,00">
-      <label>Custo de Peças / Reparo (R$)</label>
+      <label for="ass-pecas">Custo de Peças / Reparo (R$)</label>
       <input type="number" id="ass-pecas" step="0.01" inputmode="decimal" placeholder="0,00">
-      <label>Valor de Venda (R$)</label>
+      <label for="ass-venda">Valor de Venda (R$)</label>
       <input type="number" id="ass-venda" step="0.01" inputmode="decimal" placeholder="0,00">
-      <label>Data</label>
+      <label for="ass-data">Data</label>
       <input type="date" id="ass-data">
-      <button class="btn-salvar" onclick="salvarAssistencia()">Salvar Aparelho</button>
+      <button type="button" id="btn-salvar-ass" class="btn-salvar">Salvar Aparelho</button>
+      <div id="aviso-ass" class="aviso"></div>
     </div>
     <div id="lista-ass"></div>
   </div>
@@ -174,28 +188,50 @@
       <strong id="aba-fat-frete">R$ 0,00</strong>
     </div>
     <div class="card">
-      <label>Rota / Cliente</label>
+      <label for="frete-rota">Rota / Cliente</label>
       <input type="text" id="frete-rota" placeholder="Ex: Campo Largo -> Curitiba">
-      <label>Valor do Frete (R$)</label>
+      <label for="frete-valor">Valor do Frete (R$)</label>
       <input type="number" id="frete-valor" step="0.01" inputmode="decimal" placeholder="0,00">
-      <label>Custos: Combustível / Pedágio (R$)</label>
+      <label for="frete-custos">Custos: Combustível / Pedágio (R$)</label>
       <input type="number" id="frete-custos" step="0.01" inputmode="decimal" placeholder="0,00">
-      <label>Data</label>
+      <label for="frete-data">Data</label>
       <input type="date" id="frete-data">
-      <button class="btn-salvar" onclick="salvarFrete()">Salvar Frete</button>
+      <button type="button" id="btn-salvar-frete" class="btn-salvar">Salvar Frete</button>
+      <div id="aviso-frete" class="aviso"></div>
     </div>
     <div id="lista-fretes"></div>
   </div>
 
   <div class="backup">
-    <button class="btn-sec" onclick="exportarJSON()">Exportar Backup</button>
+    <button type="button" class="btn-sec" id="btn-exportar">Exportar Backup</button>
     <label class="btn-sec" for="import-file">Importar Backup</label>
-    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importarJSON(event)">
+    <input type="file" id="import-file" accept=".json,application/json" style="display:none">
   </div>
 
   <script>
-    let assistencia = JSON.parse(localStorage.getItem('assistencia')) || [];
-    let fretes = JSON.parse(localStorage.getItem('fretes')) || [];
+    let salvando = false;
+
+    function lerStorage(chave) {
+      try {
+        const bruto = localStorage.getItem(chave);
+        const parsed = bruto ? JSON.parse(bruto) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function gravarStorage(chave, dados) {
+      try {
+        localStorage.setItem(chave, JSON.stringify(dados));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    let assistencia = lerStorage('assistencia');
+    let fretes = lerStorage('fretes');
 
     const mesInput = document.getElementById('mes-ref');
     const hojeISO = new Date().toISOString().split('T')[0];
@@ -203,68 +239,117 @@
     document.getElementById('ass-data').value = hojeISO;
     document.getElementById('frete-data').value = hojeISO;
 
-    const moeda = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const moeda = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-    function showSection(id, btn) {
-      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById(id).classList.add('active');
-      btn.classList.add('active');
+    function num(id) {
+      const raw = String(document.getElementById(id).value || '').replace(',', '.').trim();
+      const val = parseFloat(raw);
+      return Number.isFinite(val) ? val : 0;
     }
 
-    function salvarAssistencia() {
-      const aparelho = document.getElementById('ass-aparelho').value.trim();
-      const compra = parseFloat(document.getElementById('ass-compra').value) || 0;
-      const pecas = parseFloat(document.getElementById('ass-pecas').value) || 0;
-      const venda = parseFloat(document.getElementById('ass-venda').value) || 0;
-      const data = document.getElementById('ass-data').value || hojeISO;
-
-      if (!aparelho) return alert('Informe o aparelho ou modelo.');
-
-      assistencia.unshift({ aparelho, compra, pecas, venda, data });
-      localStorage.setItem('assistencia', JSON.stringify(assistencia));
-
-      document.getElementById('ass-aparelho').value = '';
-      document.getElementById('ass-compra').value = '';
-      document.getElementById('ass-pecas').value = '';
-      document.getElementById('ass-venda').value = '';
-      render();
+    function mostrarAviso(id, texto, tipo) {
+      const el = document.getElementById(id);
+      el.textContent = texto;
+      el.className = 'aviso ' + tipo;
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.className = 'aviso'; el.textContent = ''; }, 3000);
     }
 
-    function salvarFrete() {
-      const rota = document.getElementById('frete-rota').value.trim();
-      const valor = parseFloat(document.getElementById('frete-valor').value) || 0;
-      const custos = parseFloat(document.getElementById('frete-custos').value) || 0;
-      const data = document.getElementById('frete-data').value || hojeISO;
-
-      if (!rota) return alert('Informe a rota ou o cliente.');
-
-      fretes.unshift({ rota, valor, custos, data });
-      localStorage.setItem('fretes', JSON.stringify(fretes));
-
-      document.getElementById('frete-rota').value = '';
-      document.getElementById('frete-valor').value = '';
-      document.getElementById('frete-custos').value = '';
-      render();
+    function escapar(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
 
-    function removerAssistencia(index) {
-      if (confirm('Excluir este registro?')) {
-        assistencia.splice(index, 1);
-        localStorage.setItem('assistencia', JSON.stringify(assistencia));
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.tab;
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        btn.classList.add('active');
+      });
+    });
+
+    mesInput.addEventListener('change', render);
+
+    document.getElementById('btn-salvar-ass').addEventListener('click', () => {
+      if (salvando) return;
+      salvando = true;
+      try {
+        const aparelho = document.getElementById('ass-aparelho').value.trim();
+        const compra = num('ass-compra');
+        const pecas = num('ass-pecas');
+        const venda = num('ass-venda');
+        const data = document.getElementById('ass-data').value || hojeISO;
+
+        if (!aparelho) {
+          mostrarAviso('aviso-ass', 'Informe o aparelho ou modelo.', 'erro');
+          return;
+        }
+
+        assistencia.unshift({ aparelho, compra, pecas, venda, data });
+        const ok = gravarStorage('assistencia', assistencia);
+
+        document.getElementById('ass-aparelho').value = '';
+        document.getElementById('ass-compra').value = '';
+        document.getElementById('ass-pecas').value = '';
+        document.getElementById('ass-venda').value = '';
+
         render();
+        mostrarAviso('aviso-ass', ok ? 'Aparelho salvo!' : 'Salvo na sessão (verifique o armazenamento do Safari).', 'ok');
+      } finally {
+        salvando = false;
       }
-    }
+    });
 
-    function removerFrete(index) {
-      if (confirm('Excluir este registro?')) {
-        fretes.splice(index, 1);
-        localStorage.setItem('fretes', JSON.stringify(fretes));
+    document.getElementById('btn-salvar-frete').addEventListener('click', () => {
+      if (salvando) return;
+      salvando = true;
+      try {
+        const rota = document.getElementById('frete-rota').value.trim();
+        const valor = num('frete-valor');
+        const custos = num('frete-custos');
+        const data = document.getElementById('frete-data').value || hojeISO;
+
+        if (!rota) {
+          mostrarAviso('aviso-frete', 'Informe a rota ou o cliente.', 'erro');
+          return;
+        }
+
+        fretes.unshift({ rota, valor, custos, data });
+        const ok = gravarStorage('fretes', fretes);
+
+        document.getElementById('frete-rota').value = '';
+        document.getElementById('frete-valor').value = '';
+        document.getElementById('frete-custos').value = '';
+
         render();
+        mostrarAviso('aviso-frete', ok ? 'Frete salvo!' : 'Salvo na sessão (verifique o armazenamento do Safari).', 'ok');
+      } finally {
+        salvando = false;
       }
-    }
+    });
 
-    function exportarJSON() {
+    document.getElementById('lista-ass').addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn-del');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      assistencia.splice(idx, 1);
+      gravarStorage('assistencia', assistencia);
+      render();
+    });
+
+    document.getElementById('lista-fretes').addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn-del');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      fretes.splice(idx, 1);
+      gravarStorage('fretes', fretes);
+      render();
+    });
+
+    document.getElementById('btn-exportar').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ assistencia, fretes }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -272,10 +357,10 @@
       a.download = `backup-meu-negocio-${hojeISO}.json`;
       a.click();
       URL.revokeObjectURL(url);
-    }
+    });
 
-    function importarJSON(e) {
-      const file = e.target.files[0];
+    document.getElementById('import-file').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
@@ -283,83 +368,107 @@
           const data = JSON.parse(reader.result);
           if (Array.isArray(data.assistencia)) assistencia = data.assistencia;
           if (Array.isArray(data.fretes)) fretes = data.fretes;
-          localStorage.setItem('assistencia', JSON.stringify(assistencia));
-          localStorage.setItem('fretes', JSON.stringify(fretes));
+          gravarStorage('assistencia', assistencia);
+          gravarStorage('fretes', fretes);
           render();
-          alert('Backup importado com sucesso!');
+          mostrarAviso('aviso-ass', 'Backup importado!', 'ok');
         } catch {
-          alert('Arquivo JSON inválido.');
+          mostrarAviso('aviso-ass', 'Arquivo JSON inválido.', 'erro');
         }
+        e.target.value = '';
       };
       reader.readAsText(file);
-    }
+    });
 
     function render() {
-      const mesSel = mesInput.value;
+      const mesSel = mesInput.value || hojeISO.slice(0, 7);
 
       let totalAss = 0;
       let fatMesAss = 0;
       let lucMesAss = 0;
       const listaAss = document.getElementById('lista-ass');
-      listaAss.innerHTML = assistencia.length === 0 ? '<div class="vazio">Nenhum aparelho registrado ainda.</div>' : '';
 
-      assistencia.forEach((item, i) => {
-        const lucro = item.venda - item.compra - item.pecas;
-        totalAss += lucro;
-        if ((item.data || '').startsWith(mesSel)) {
-          fatMesAss += item.venda;
-          lucMesAss += lucro;
-        }
-        const classe = lucro >= 0 ? 'positivo' : 'negativo';
-        listaAss.innerHTML += `
-          <div class="item">
-            <div class="item-info">
-              <strong>${item.aparelho}</strong>
-              <small>${item.data} • Compra: ${moeda(item.compra)} • Peças: ${moeda(item.pecas)} • Venda: ${moeda(item.venda)}</small>
-              <strong class="${classe}">Lucro: ${moeda(lucro)}</strong>
-            </div>
-            <button class="btn-del" onclick="removerAssistencia(${i})">Excluir</button>
-          </div>`;
-      });
+      if (assistencia.length === 0) {
+        listaAss.innerHTML = '<div class="vazio">Nenhum aparelho registrado ainda.</div>';
+      } else {
+        listaAss.innerHTML = assistencia.map((item, i) => {
+          const compra = Number(item.compra) || 0;
+          const pecas = Number(item.pecas) || 0;
+          const venda = Number(item.venda) || 0;
+          const lucro = venda - compra - pecas;
+          totalAss += lucro;
+          if (String(item.data || '').startsWith(mesSel)) {
+            fatMesAss += venda;
+            lucMesAss += lucro;
+          }
+          const classe = lucro >= 0 ? 'positivo' : 'negativo';
+          return `
+            <div class="item">
+              <div class="item-info">
+                <strong>${escapar(item.aparelho)}</strong>
+                <small>${escapar(item.data)} • Compra: ${moeda(compra)} • Peças: ${moeda(pecas)} • Venda: ${moeda(venda)}</small>
+                <strong class="${classe}">Lucro: ${moeda(lucro)}</strong>
+              </div>
+              <button type="button" class="btn-del" data-idx="${i}">Excluir</button>
+            </div>`;
+        }).join('');
+      }
 
       let totalFrete = 0;
       let fatMesFrete = 0;
       let lucMesFrete = 0;
       const listaFretes = document.getElementById('lista-fretes');
-      listaFretes.innerHTML = fretes.length === 0 ? '<div class="vazio">Nenhum frete registrado ainda.</div>' : '';
 
-      fretes.forEach((item, i) => {
-        const lucro = item.valor - item.custos;
-        totalFrete += lucro;
-        if ((item.data || '').startsWith(mesSel)) {
-          fatMesFrete += item.valor;
-          lucMesFrete += lucro;
-        }
-        const classe = lucro >= 0 ? 'positivo' : 'negativo';
-        listaFretes.innerHTML += `
-          <div class="item">
-            <div class="item-info">
-              <strong>${item.rota}</strong>
-              <small>${item.data} • Recebido: ${moeda(item.valor)} • Custos: ${moeda(item.custos)}</small>
-              <strong class="${classe}">Lucro: ${moeda(lucro)}</strong>
-            </div>
-            <button class="btn-del" onclick="removerFrete(${i})">Excluir</button>
-          </div>`;
-      });
+      if (fretes.length === 0) {
+        listaFretes.innerHTML = '<div class="vazio">Nenhum frete registrado ainda.</div>';
+      } else {
+        listaFretes.innerHTML = fretes.map((item, i) => {
+          const valor = Number(item.valor) || 0;
+          const custos = Number(item.custos) || 0;
+          const lucro = valor - custos;
+          totalFrete += lucro;
+          if (String(item.data || '').startsWith(mesSel)) {
+            fatMesFrete += valor;
+            lucMesFrete += lucro;
+          }
+          const classe = lucro >= 0 ? 'positivo' : 'negativo';
+          return `
+            <div class="item">
+              <div class="item-info">
+                <strong>${escapar(item.rota)}</strong>
+                <small>${escapar(item.data)} • Recebido: ${moeda(valor)} • Custos: ${moeda(custos)}</small>
+                <strong class="${classe}">Lucro: ${moeda(lucro)}</strong>
+              </div>
+              <button type="button" class="btn-del" data-idx="${i}">Excluir</button>
+            </div>`;
+        }).join('');
+      }
 
       const totalGeral = totalAss + totalFrete;
       const elTotal = document.getElementById('lucro-total');
-      elTotal.innerText = moeda(totalGeral);
+      elTotal.textContent = moeda(totalGeral);
       elTotal.className = 'total ' + (totalGeral >= 0 ? 'positivo' : 'negativo');
 
-      document.getElementById('lucro-ass').innerText = moeda(totalAss);
-      document.getElementById('lucro-frete').innerText = moeda(totalFrete);
+      document.getElementById('lucro-ass').textContent = moeda(totalAss);
+      document.getElementById('lucro-frete').textContent = moeda(totalFrete);
 
       const fatMesGeral = fatMesAss + fatMesFrete;
       const lucMesGeral = lucMesAss + lucMesFrete;
 
-      document.getElementById('fat-mes-geral').innerText = moeda(fatMesGeral);
-      document.getElementById('luc-mes-geral').innerText = `Lucro: ${moeda(lucMesGeral)}`;
+      document.getElementById('fat-mes-geral').textContent = moeda(fatMesGeral);
+      document.getElementById('luc-mes-geral').textContent = `Lucro: ${moeda(lucMesGeral)}`;
 
-      document.getElementById('fat-mes-ass').innerText = moeda(fatMesAss);
-      document.
+      document.getElementById('fat-mes-ass').textContent = moeda(fatMesAss);
+      document.getElementById('luc-mes-ass').textContent = `Lucro: ${moeda(lucMesAss)}`;
+
+      document.getElementById('fat-mes-frete').textContent = moeda(fatMesFrete);
+      document.getElementById('luc-mes-frete').textContent = `Lucro: ${moeda(lucMesFrete)}`;
+
+      document.getElementById('aba-fat-ass').textContent = moeda(fatMesAss);
+      document.getElementById('aba-fat-frete').textContent = moeda(fatMesFrete);
+    }
+
+    render();
+  </script>
+</body>
+</html>
