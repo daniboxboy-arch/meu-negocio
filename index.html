@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meu Negócio</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meu Negócio">
+<meta name="claude:search" content="Controle de lucro para assistência técnica e fretes. A pessoa registra aparelhos e fretes com custos e valores e vê o lucro líquido total e por área.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#f4f6f8;--fg:#1f2937;--card:#fff;--mute:#5b6472;--line:#d1d5db;--tab:#e5e7eb;--sum:#111827;--pos:#047857;--neg:#dc2626;--delbg:#fee2e2;--delfg:#b91c1c;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f141c;--fg:#e5e7eb;--card:#1a212c;--mute:#a3adbb;--line:#374151;--tab:#273040;--sum:#222c3d;--pos:#34d399;--neg:#f87171;--delbg:#45191c;--delfg:#fca5a5}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f141c;--fg:#e5e7eb;--card:#1a212c;--mute:#a3adbb;--line:#374151;--tab:#273040;--sum:#222c3d;--pos:#34d399;--neg:#f87171;--delbg:#45191c;--delfg:#fca5a5}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{margin:0 auto;max-width:560px;padding:16px;background:var(--bg);color:var(--fg)}
+h1{margin:0 0 12px;font-size:1.4rem;text-align:center}
+.resumo{background:var(--sum);color:#fff;padding:14px;border-radius:12px;margin-bottom:16px;text-align:center}
+.resumo small{color:#b6bfcc}
+.total{font-size:1.7rem;font-weight:bold;margin:4px 0 8px}
+.det{display:flex;justify-content:space-around;flex-wrap:wrap;gap:6px;font-size:.85rem;border-top:1px solid #475063;padding-top:8px}
+.resumo .positivo{color:#34d399}.resumo .negativo{color:#f87171}
+.positivo{color:var(--pos)}.negativo{color:var(--neg)}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+button{cursor:pointer;border:none;border-radius:8px;font-weight:600}
+.tab{flex:1;padding:12px;background:var(--tab);color:var(--fg);font-size:.95rem}
+.tab.active{background:#2563eb;color:#fff}
+.section{display:none}.section.active{display:block}
+.card,.item{background:var(--card);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card{padding:16px;margin-bottom:16px}
+label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px;color:var(--mute)}
+input{width:100%;min-width:0;padding:10px;margin-bottom:12px;border:1px solid var(--line);border-radius:8px;font-size:1rem;background:var(--card);color:var(--fg)}
+.salvar{width:100%;padding:12px;background:#047857;color:#fff;font-size:1rem}
+.erro{color:var(--neg);font-size:.85rem;margin:0 0 8px}
+.item{padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item>div{font-size:.9rem;min-width:0;overflow-wrap:anywhere}
+.item strong{display:block}
+.item small{display:block;color:var(--mute);margin:2px 0}
+.del{background:var(--delbg);color:var(--delfg);padding:8px 10px;font-size:.8rem}
+.vazio{text-align:center;color:var(--mute);font-size:.9rem;padding:16px 0}
+</style>
+</head>
+<body>
+<h1>Meu Negócio</h1>
+<div class="resumo">
+  <small>Lucro líquido total</small>
+  <div id="lucro-total" class="total"></div>
+  <div class="det">
+    <span>Assistência: <strong id="lucro-ass"></strong></span>
+    <span>Fretes: <strong id="lucro-frete"></strong></span>
+  </div>
+</div>
+<p id="aviso" class="erro" role="alert"></p>
+<div class="tabs">
+  <button class="tab active" data-s="assistencia">Assistência</button>
+  <button class="tab" data-s="fretes">Fretes</button>
+</div>
+
+<div id="assistencia" class="section active">
+  <form class="card" id="form-ass" novalidate>
+    <label for="ass-aparelho">Aparelho / Modelo</label><input id="ass-aparelho" placeholder="Ex: iPhone 11">
+    <label for="ass-compra">Custo de compra (R$)</label><input type="number" id="ass-compra" step="0.01" inputmode="decimal" placeholder="0,00">
+    <label for="ass-pecas">Custo de peças / reparo (R$)</label><input type="number" id="ass-pecas" step="0.01" inputmode="decimal" placeholder="0,00">
+    <label for="ass-venda">Valor de venda (R$)</label><input type="number" id="ass-venda" step="0.01" inputmode="decimal" placeholder="0,00">
+    <label for="ass-data">Data</label><input type="date" id="ass-data">
+    <p class="erro" role="alert"></p>
+    <button class="salvar">Salvar aparelho</button>
+  </form>
+  <div id="lista-ass"></div>
+</div>
+
+<div id="fretes" class="section">
+  <form class="card" id="form-frete" novalidate>
+    <label for="frete-rota">Rota / Cliente</label><input id="frete-rota" placeholder="Ex: Centro → Bairro X">
+    <label for="frete-valor">Valor do frete (R$)</label><input type="number" id="frete-valor" step="0.01" inputmode="decimal" placeholder="0,00">
+    <label for="frete-custos">Custos: combustível / pedágio (R$)</label><input type="number" id="frete-custos" step="0.01" inputmode="decimal" placeholder="0,00">
+    <label for="frete-data">Data</label><input type="date" id="frete-data">
+    <p class="erro" role="alert"></p>
+    <button class="salvar">Salvar frete</button>
+  </form>
+  <div id="lista-fretes"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+function ler(k){ try { return JSON.parse(localStorage.getItem(k)) || []; } catch(e){ return []; } }
+const dados = { assistencia: ler('assistencia'), fretes: ler('fretes') };
+function gravar(k){
+  try { localStorage.setItem(k, JSON.stringify(dados[k])); $('aviso').textContent = ''; }
+  catch(e){ $('aviso').textContent = 'Não foi possível salvar neste navegador. Os dados serão perdidos ao fechar.'; }
+}
+const moeda = v => v.toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const dataBR = s => esc(String(s).split('-').reverse().join('/'));
+const num = id => parseFloat($(id).value) || 0;
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab, .section').forEach(e => e.classList.remove('active'));
+  b.classList.add('active'); $(b.dataset.s).classList.add('active');
+});
+
+function formulario(formId, chave, nomeId, msg, campos){
+  const form = $(formId);
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const nome = $(nomeId).value.trim();
+    const erro = form.querySelector('.erro');
+    erro.textContent = nome ? '' : msg;
+    if (!nome) return $(nomeId).focus();
+    const data = form.querySelector('[type=date]').value || hoje();
+    dados[chave].unshift({ ...campos(nome), data });
+    gravar(chave);
+    form.querySelectorAll('input:not([type=date])').forEach(i => i.value = '');
+    render();
+  };
+}
+formulario('form-ass', 'assistencia', 'ass-aparelho', 'Informe o aparelho ou modelo.',
+  aparelho => ({ aparelho, compra:num('ass-compra'), pecas:num('ass-pecas'), venda:num('ass-venda') }));
+formulario('form-frete', 'fretes', 'frete-rota', 'Informe a rota ou o cliente.',
+  rota => ({ rota, valor:num('frete-valor'), custos:num('frete-custos') }));
+
+function lista(chave, elId, vazio, nome, lucroDe, detalhe){
+  let total = 0;
+  const el = $(elId);
+  el.innerHTML = dados[chave].length ? '' : `<div class="vazio">${vazio}</div>`;
+  dados[chave].forEach((item, i) => {
+    const lucro = lucroDe(item); total += lucro;
+    el.insertAdjacentHTML('beforeend', `<div class="item"><div>
+      <strong>${esc(item[nome])}</strong>
+      <small>${dataBR(item.data)}<br>${detalhe(item)}</small>
+      <strong class="${lucro >= 0 ? 'positivo' : 'negativo'}">Lucro: ${moeda(lucro)}</strong>
+      </div><button class="del">Excluir</button></div>`);
+    const btn = el.lastElementChild.querySelector('.del');
+    btn.onclick = () => {
+      if (!btn.dataset.ok) {
+        btn.dataset.ok = 1; btn.textContent = 'Confirmar?';
+        setTimeout(() => { delete btn.dataset.ok; btn.textContent = 'Excluir'; }, 3000);
+        return;
+      }
+      dados[chave].splice(i, 1); gravar(chave); render();
+    };
+  });
+  return total;
+}
+
+function render(){
+  const a = lista('assistencia', 'lista-ass', 'Nenhum aparelho registrado ainda.', 'aparelho',
+    x => x.venda - x.compra - x.pecas,
+    x => `Compra: ${moeda(x.compra)} · Peças: ${moeda(x.pecas)} · Venda: ${moeda(x.venda)}`);
+  const f = lista('fretes', 'lista-fretes', 'Nenhum frete registrado ainda.', 'rota',
+    x => x.valor - x.custos,
+    x => `Recebido: ${moeda(x.valor)} · Custos: ${moeda(x.custos)}`);
+  $('lucro-total').textContent = moeda(a + f);
+  $('lucro-total').className = 'total ' + (a + f >= 0 ? 'positivo' : 'negativo');
+  $('lucro-ass').textContent = moeda(a);
+  $('lucro-frete').textContent = moeda(f);
+}
+$('ass-data').value = $('frete-data').value = hoje();
+render();
+</script>
+</body>
+</html>
